@@ -63,7 +63,7 @@ export const UNIVERSE: UniverseAsset[] = [
   acao("SUZB3", "Suzano ON", "Papel e Celulose"),
   acao("PRIO3", "PRIO ON", "Petróleo e Gás"),
   acao("TAEE11", "Taesa Unit", "Energia Elétrica"),
-  acao("CPLE6", "Copel PNB", "Energia Elétrica"),
+  acao("CPLE3", "Copel ON", "Energia Elétrica"),
   acao("MGLU3", "Magazine Luiza ON", "Varejo"),
   acao("BBSE3", "BB Seguridade ON", "Seguros"),
   // 12 FIIs
@@ -85,7 +85,7 @@ export const UNIVERSE: UniverseAsset[] = [
   bdr("MSFT34", "Microsoft", "Tecnologia e Cloud", "MSFT"),
   bdr("AMZO34", "Amazon", "Consumo e Cloud", "AMZN"),
   bdr("GOGL34", "Alphabet", "Tecnologia e Mídia", "GOOGL"),
-  bdr("META34", "Meta Platforms", "Tecnologia e Redes", "META"),
+  bdr("M1TA34", "Meta Platforms", "Tecnologia e Redes", "META"),
   bdr("TSLA34", "Tesla", "Automotivo e Energia", "TSLA"),
   bdr("JPMC34", "JPMorgan Chase", "Financeiro e Bancos", "JPM"),
   bdr("COCA34", "Coca-Cola", "Bebidas e Consumo", "KO"),
