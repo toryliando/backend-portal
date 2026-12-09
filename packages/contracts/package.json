@@ -9,5 +9,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "quotes": "tsx src/cli.ts quotes",
     "quotes:dry": "tsx src/cli.ts quotes --store=dry --force"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   }
 }
