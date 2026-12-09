@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
+import process from "node:process";
 import { buildTargets } from "./domain/targets";
 import { runQuotesJob } from "./jobs/quotes";
 import { redact } from "./lib/redact";

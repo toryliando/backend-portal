@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseBcb } from "./bcb";
-import { parseBrapi } from "./brapi";
-import { parseCoinGecko } from "./coingecko";
-import { parseFinnhub } from "./finnhub";
-import { parseHgBrasil } from "./hgbrasil";
-import { ProviderError } from "./types";
-import { downsample, parseYahooChart } from "./yahoo";
+import { parseBcb } from "../providers/bcb";
+import { parseBrapi } from "../providers/brapi";
+import { parseCoinGecko } from "../providers/coingecko";
+import { parseFinnhub } from "../providers/finnhub";
+import { parseHgBrasil } from "../providers/hgbrasil";
+import { ProviderError } from "../providers/types";
+import { downsample, parseYahooChart } from "../providers/yahoo";
 
 const BRT = -10800;
 const t = (iso: string) => Math.floor(Date.parse(iso) / 1000);

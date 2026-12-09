@@ -1,5 +1,5 @@
 import { createBcb } from "./bcb";
-import { createBrapi } from "./brapi";
+import { createBrapi } from "../providers/brapi";
 import { createCoinGecko } from "./coingecko";
 import { createFinnhub } from "./finnhub";
 import { createHgBrasil } from "./hgbrasil";
