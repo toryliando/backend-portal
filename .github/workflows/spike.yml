@@ -1,0 +1,33 @@
+name: Spike (manual)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  spike:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Spike Yahoo (a partir do IP do runner)
+        run: npm run spike:yahoo -w @portal/ingest
+        continue-on-error: true
+      - name: Spike provedores
+        run: npm run spike:providers -w @portal/ingest
+        continue-on-error: true
+        env:
+          BRAPI_TOKEN: ${{ secrets.BRAPI_TOKEN }}
+          HGBRASIL_KEY: ${{ secrets.HGBRASIL_KEY }}
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-output
+          path: apps/ingest/spike-output
+          retention-days: 7
