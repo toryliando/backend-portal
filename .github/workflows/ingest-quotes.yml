@@ -1,0 +1,41 @@
+name: Ingest quotes
+on:
+  schedule:
+    - cron: "*/30 12-21 * * 1-5" # dias úteis, cobre B3 (UTC-3) e EUA (UTC-4/-5)
+    - cron: "15 */2 * * *" # fora do pregão: o job só busca BTC, câmbio e Selic
+  workflow_dispatch:
+    inputs:
+      store:
+        description: "d1 ou dry (dry não grava nada, só testa os provedores)"
+        default: "dry"
+      force:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ingest-quotes
+  cancel-in-progress: false
+jobs:
+  quotes:
+    # Agendado só roda com a variável INGEST_ENABLED=true; manual sempre roda.
+    if: ${{ vars.INGEST_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Quotes
+        run: npm run quotes -w @portal/ingest -- --store=${{ inputs.store || 'd1' }} ${{ inputs.force && '--force' || '' }}
+        env:
+          BRAPI_TOKEN: ${{ secrets.BRAPI_TOKEN }}
+          HGBRASIL_KEY: ${{ secrets.HGBRASIL_KEY }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
