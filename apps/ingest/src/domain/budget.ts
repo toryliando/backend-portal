@@ -9,12 +9,14 @@ export const CAP_RATIO = 0.8;
 
 // Limites de cada plano grátis (conferidos em 2026-11; revalide antes de depender).
 // yahoo e finnhub: não há cota formal diária aqui, os valores são autoimpostos.
+// Planos grátis reais (prints das contas, 2026-12-09). Revalide se o provedor mudar o plano.
 export const BUDGET_RULES: Record<ProviderId, BudgetRule> = {
-  yahoo: { period: "day", limit: 3000 },
-  brapi: { period: "month", limit: 15000 },
-  hgbrasil: { period: "day", limit: 30 },
+  yahoo: { period: "day", limit: 3000 }, // autoimposto: não há cota formal
+  // 1.000 req em 30 dias móveis = ~33/dia. Em base diária o teto de 80% dá 26/dia (~780 por 30 dias).
+  brapi: { period: "day", limit: 33 },
+  hgbrasil: { period: "day", limit: 30 }, // 30 req/dia no plano grátis
   coingecko: { period: "month", limit: 10000 },
-  finnhub: { period: "day", limit: 5000 },
+  finnhub: { period: "day", limit: 5000 }, // autoimposto
   bcb: { period: "none", limit: 0 },
 };
 

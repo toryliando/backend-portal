@@ -125,7 +125,7 @@ describe("job quotes", () => {
     );
     expect(r.status).toBe("ok");
     expect(store.quotes.get("PETR4")?.source).toBe("brapi");
-    expect(store.usage.get("brapi|2026-11")).toBe(1);
+    expect(store.usage.get("brapi|2026-11-16")).toBe(1);
     expect(store.runs[0]?.status).toBe("ok");
   });
 
@@ -142,5 +142,40 @@ describe("job quotes", () => {
     };
     const r2 = await run(new MemoryStore(), { yahoo: crazy }, MON_OPEN, { groups: ["b3"] });
     expect(r2.failures[0]?.reason).toBe("dado_invalido");
+  });
+
+  it("respeita refreshMinutes: não busca de novo antes da hora", async () => {
+    const idx: Target = {
+      symbol: "IFIX",
+      name: "IFIX",
+      group: "b3",
+      ids: { brapi: "^IFIX" },
+      chain: ["brapi"],
+      refreshMinutes: 150,
+    };
+    const row = {
+      symbol: "IFIX",
+      name: "IFIX",
+      price: 1,
+      change: 0,
+      currency: null,
+      spark: null,
+      source: "x",
+    };
+    const store = new MemoryStore();
+    const b = provider("brapi");
+    const go = () =>
+      runQuotesJob(
+        { store, providers: { brapi: b }, targets: [idx], sleep: async () => {} },
+        { now: MON_OPEN },
+      );
+
+    store.quotes.set("IFIX", { ...row, updatedAt: MON_OPEN.getTime() - 30 * 60000 });
+    expect((await go()).status).toBe("skipped");
+    expect(b.calls).toBe(0);
+
+    store.quotes.set("IFIX", { ...row, updatedAt: MON_OPEN.getTime() - 148 * 60000 }); // ≥ 145 min
+    expect((await go()).status).toBe("ok");
+    expect(b.calls).toBe(1);
   });
 });

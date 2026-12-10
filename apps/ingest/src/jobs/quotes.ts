@@ -7,6 +7,7 @@ import type { QuoteRow, Store } from "../store/types";
 
 const RATE_MAX_AGE_MS = 6 * 3600 * 1000;
 const MAX_ABS_CHANGE = 60; // variação diária acima disso é tratada como dado inválido
+const CADENCE_TOLERANCE_MIN = 5;
 
 export interface QuotesJobDeps {
   store: Store;
@@ -62,6 +63,9 @@ export async function runQuotesJob(
     if (opts.force) return true;
     const ts = timestamps.get(t.symbol);
     if (ts === undefined) return true; // partida a frio
+    // cadência própria: ainda não é hora de buscar de novo
+    if (t.refreshMinutes && nowMs - ts < (t.refreshMinutes - CADENCE_TOLERANCE_MIN) * 60000)
+      return false;
     if (isGroupOpen(t.group, opts.now)) return true;
     return t.group === "rate" && nowMs - ts > RATE_MAX_AGE_MS;
   });

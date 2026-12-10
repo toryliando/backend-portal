@@ -2,12 +2,13 @@ export type ProviderId = "yahoo" | "brapi" | "hgbrasil" | "coingecko" | "bcb" | 
 export type GroupId = "b3" | "us" | "fx" | "crypto" | "rate";
 
 export interface Target {
-  symbol: string; // símbolo no portal (PETR4, IBOV, USD/BRL…)
+  symbol: string;
   name: string;
   currency?: string;
   group: GroupId;
-  ids: Partial<Record<ProviderId, string>>; // símbolo em cada provedor
-  chain: ProviderId[]; // ordem de preferência
+  ids: Partial<Record<ProviderId, string>>;
+  chain: ProviderId[];
+  refreshMinutes?: number; // cadência mínima (ex.: índices que só a brapi entrega)
 }
 
 export interface ProviderQuote {

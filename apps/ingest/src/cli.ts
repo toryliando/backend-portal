@@ -4,7 +4,7 @@ import { buildTargets } from "./domain/targets";
 import { runQuotesJob } from "./jobs/quotes";
 import { redact } from "./lib/redact";
 import type { GroupId } from "./providers/types";
-import { createProviders } from "./providers";
+import { createProviders } from "../src/providers";
 import { D1HttpStore } from "./store/d1-http";
 import { MemoryStore } from "./store/memory";
 import type { Store } from "./store/types";
