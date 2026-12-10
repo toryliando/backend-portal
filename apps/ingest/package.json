@@ -6,6 +6,8 @@
   "scripts": {
     "spike:yahoo": "tsx src/spikes/yahoo.ts",
     "spike:providers": "tsx src/spikes/providers.ts",
+    "quotes": "tsx src/cli.ts quotes",
+    "quotes:dry": "tsx src/cli.ts quotes --store=dry --force",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
