@@ -1,0 +1,32 @@
+name: Ingest daily (fundamentos)
+on:
+  schedule:
+    - cron: "40 21 * * 1-5" # 18:40 BRT, depois do fechamento da B3
+  workflow_dispatch:
+    inputs:
+      store:
+        description: "d1 ou dry (dry só testa o Fundamentus, não grava)"
+        default: "dry"
+permissions:
+  contents: read
+concurrency:
+  group: ingest-daily
+  cancel-in-progress: false
+jobs:
+  fundamentals:
+    if: ${{ vars.INGEST_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fundamentos
+        run: npm run fundamentals -w @portal/ingest -- --store=${{ inputs.store || 'd1' }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

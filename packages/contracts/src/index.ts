@@ -3,6 +3,7 @@
 
 export const HEADER_UPDATED_AT = "X-Data-Updated-At";
 export const HEADER_STALE = "X-Data-Stale";
+export * from "./snapshots";
 
 export interface Quote {
   symbol: string;
@@ -34,13 +35,13 @@ export interface ScreenerRow {
   price: number;
   change: number;
   dy: number;
-  pl: number | null; // null em FIIs
-  pvp: number;
-  margin: number;
-  roe: number;
-  marketCap: number;
-  volume: number;
-  vacancy?: number;
+  pl: number | null; // null: prejuízo (P/L negativo) ou FII
+  pvp: number | null;
+  margin: number | null; // null em FIIs
+  roe: number | null; // null em FIIs
+  marketCap: number | null; // bilhões
+  volume: number | null; // milhões (financeiro diário)
+  vacancy?: number; // só FIIs de tijolo
 }
 
 export type HistoryRange = "1D" | "5D" | "1M" | "6M" | "1A" | "5A" | "MÁX";
@@ -59,10 +60,10 @@ export interface AssetDetailResponse {
   price: number;
   change: number;
   currency: string;
-  low52: number;
-  high52: number;
-  volume: string | number;
-  marketCap: string | number;
+  low52: number | null; // null até a Fase 5
+  high52: number | null;
+  volume: string | number | null; // ex.: "45,8 mi"
+  marketCap: string | number | null; // ex.: "350,5 bi"
   series: number[];
   indicators: { [key: string]: string | number };
 }

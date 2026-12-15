@@ -148,3 +148,14 @@ export function isGroupOpen(group: GroupId, now: Date): boolean {
     }
   }
 }
+
+// Próximo instante (em passos de 15 min) em que o grupo está aberto; null se não houver em 8 dias.
+export function nextOpen(group: GroupId, from: Date): Date | null {
+  const STEP = 15 * 60000;
+  const end = from.getTime() + 8 * 86400000;
+  for (let t = from.getTime(); t <= end; t += STEP) {
+    const d = new Date(t);
+    if (isGroupOpen(group, d)) return d;
+  }
+  return null;
+}

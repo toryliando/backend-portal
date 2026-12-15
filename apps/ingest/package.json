@@ -8,6 +8,9 @@
     "spike:providers": "tsx src/spikes/providers.ts",
     "quotes": "tsx src/cli.ts quotes",
     "quotes:dry": "tsx src/cli.ts quotes --store=dry --force",
+    "fundamentals": "tsx src/cli.ts fundamentals",
+    "all:dry": "tsx src/cli.ts all --store=dry --force",
+    "snapshots": "tsx src/cli.ts snapshots",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

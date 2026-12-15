@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Quote, ScreenerRow, CalendarEvent, Article } from "./index";
+import type { Quote, ScreenerRow, CalendarEvent, Article, AssetDetailResponse } from "./index";
 
 export const quoteSchema = z.object({
   symbol: z.string().min(1),
@@ -21,11 +21,11 @@ export const screenerRowSchema = z.object({
   change: z.number().finite(),
   dy: z.number().finite(),
   pl: z.number().finite().nullable(),
-  pvp: z.number().finite(),
-  margin: z.number().finite(),
-  roe: z.number().finite(),
-  marketCap: z.number().finite(),
-  volume: z.number().finite(),
+  pvp: z.number().finite().nullable(),
+  margin: z.number().finite().nullable(),
+  roe: z.number().finite().nullable(),
+  marketCap: z.number().finite().nullable(),
+  volume: z.number().finite().nullable(),
   vacancy: z.number().finite().optional(),
 }) satisfies z.ZodType<ScreenerRow>;
 
@@ -59,3 +59,19 @@ export const articleSchema = z.object({
   externalUrl: z.string().optional(),
   publishedAt: z.string().optional(),
 }) satisfies z.ZodType<Article>;
+
+export const assetDetailSchema = z.object({
+  symbol: z.string().min(1),
+  name: z.string().min(1),
+  market: z.string(),
+  sector: z.string(),
+  price: z.number().finite(),
+  change: z.number().finite(),
+  currency: z.string(),
+  low52: z.number().finite().nullable(),
+  high52: z.number().finite().nullable(),
+  volume: z.union([z.string(), z.number().finite()]).nullable(),
+  marketCap: z.union([z.string(), z.number().finite()]).nullable(),
+  series: z.array(z.number().finite()),
+  indicators: z.record(z.string(), z.union([z.string(), z.number().finite()])),
+}) satisfies z.ZodType<AssetDetailResponse>;

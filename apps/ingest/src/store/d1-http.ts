@@ -1,5 +1,12 @@
 import { redact } from "../lib/redact";
-import type { ApiUsageIncrement, JobRun, QuoteRow, Store } from "./types";
+import type {
+  ApiUsageIncrement,
+  FundamentalsRow,
+  JobRun,
+  QuoteRow,
+  SnapshotRow,
+  Store,
+} from "./types";
 
 export interface D1Config {
   accountId: string;
@@ -42,6 +49,29 @@ export class D1HttpStore implements Store {
     return (json.result?.[0]?.results ?? []) as T[];
   }
 
+  async getQuotes(): Promise<QuoteRow[]> {
+    const rows = await this.query<{
+      symbol: string;
+      name: string;
+      price: number;
+      change: number;
+      currency: string | null;
+      spark: string | null;
+      source: string;
+      updated_at: number;
+    }>(`SELECT symbol, name, price, "change", currency, spark, source, updated_at FROM quotes`);
+    return rows.map((r) => ({
+      symbol: r.symbol,
+      name: r.name,
+      price: Number(r.price),
+      change: Number(r.change),
+      currency: r.currency,
+      spark: r.spark,
+      source: r.source,
+      updatedAt: Number(r.updated_at),
+    }));
+  }
+
   async getQuoteTimestamps() {
     const rows = await this.query<{ symbol: string; updated_at: number }>(
       "SELECT symbol, updated_at FROM quotes",
@@ -81,6 +111,74 @@ export class D1HttpStore implements Store {
          ON CONFLICT(symbol) DO UPDATE SET name = excluded.name, price = excluded.price, "change" = excluded."change",
          currency = excluded.currency, spark = excluded.spark, source = excluded.source, updated_at = excluded.updated_at`,
         params,
+      );
+    }
+  }
+
+  async putSnapshots(rows: SnapshotRow[]) {
+    const per = 10;
+    for (let i = 0; i < rows.length; i += per) {
+      const chunk = rows.slice(i, i + per);
+      const values = chunk.map(() => "(?,?,?,?)").join(",");
+      await this.query(
+        `INSERT INTO snapshots (key, json, fresh_until, updated_at) VALUES ${values}
+         ON CONFLICT(key) DO UPDATE SET json = excluded.json, fresh_until = excluded.fresh_until, updated_at = excluded.updated_at`,
+        chunk.flatMap((r) => [r.key, r.json, r.freshUntil, r.updatedAt]),
+      );
+    }
+  }
+
+  async getFundamentals(): Promise<FundamentalsRow[]> {
+    const rows = await this.query<Record<string, unknown>>(
+      `SELECT symbol, dy, pl, pvp, margin, roe, market_cap, volume, vacancy, low52, high52, indicators, source, updated_at FROM fundamentals`,
+    );
+    const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    return rows.map((r) => ({
+      symbol: String(r.symbol),
+      dy: num(r.dy),
+      pl: num(r.pl),
+      pvp: num(r.pvp),
+      margin: num(r.margin),
+      roe: num(r.roe),
+      marketCap: num(r.market_cap),
+      volume: num(r.volume),
+      vacancy: num(r.vacancy),
+      low52: num(r.low52),
+      high52: num(r.high52),
+      indicators: String(r.indicators ?? "{}"),
+      source: String(r.source),
+      updatedAt: Number(r.updated_at),
+    }));
+  }
+
+  async upsertFundamentals(rows: FundamentalsRow[]) {
+    const COLS = 14;
+    const per = Math.floor(MAX_PARAMS / COLS); // 7 linhas por consulta
+    const ph = `(${Array(COLS).fill("?").join(",")})`;
+    for (let i = 0; i < rows.length; i += per) {
+      const chunk = rows.slice(i, i + per);
+      await this.query(
+        `INSERT INTO fundamentals (symbol, dy, pl, pvp, margin, roe, market_cap, volume, vacancy, low52, high52, indicators, source, updated_at)
+         VALUES ${chunk.map(() => ph).join(",")}
+         ON CONFLICT(symbol) DO UPDATE SET dy = excluded.dy, pl = excluded.pl, pvp = excluded.pvp, margin = excluded.margin,
+         roe = excluded.roe, market_cap = excluded.market_cap, volume = excluded.volume, vacancy = excluded.vacancy,
+         indicators = excluded.indicators, source = excluded.source, updated_at = excluded.updated_at`,
+        chunk.flatMap((r) => [
+          r.symbol,
+          r.dy,
+          r.pl,
+          r.pvp,
+          r.margin,
+          r.roe,
+          r.marketCap,
+          r.volume,
+          r.vacancy,
+          r.low52,
+          r.high52,
+          r.indicators,
+          r.source,
+          r.updatedAt,
+        ]),
       );
     }
   }

@@ -1,15 +1,18 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import process from "node:process";
 import { buildTargets } from "./domain/targets";
-import { runQuotesJob } from "./jobs/quotes";
+import { runFundamentalsJob, type FundamentalsJobResult } from "./jobs/fundamentals";
+import { runQuotesJob, type QuotesJobResult } from "./jobs/quotes";
+import { runSnapshotsJob } from "./jobs/snapshots";
 import { redact } from "./lib/redact";
+import { createProviders } from "./providers";
 import type { GroupId } from "./providers/types";
-import { createProviders } from "../src/providers";
 import { D1HttpStore } from "./store/d1-http";
 import { MemoryStore } from "./store/memory";
 import type { Store } from "./store/types";
 
 const GROUPS: GroupId[] = ["b3", "us", "fx", "crypto", "rate"];
+const CMDS = ["quotes", "fundamentals", "snapshots", "all"] as const;
+type Cmd = (typeof CMDS)[number];
 
 function arg(args: string[], name: string): string | undefined {
   const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
@@ -17,11 +20,14 @@ function arg(args: string[], name: string): string | undefined {
   return hit.includes("=") ? hit.split("=")[1] : "true";
 }
 
+const sqlStr = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
 async function main() {
   const args = process.argv.slice(2);
-  if (args[0] !== "quotes") {
+  const cmd = args[0] as Cmd | undefined;
+  if (!cmd || !CMDS.includes(cmd)) {
     console.error(
-      "uso: cli.ts quotes [--store=dry|d1] [--force] [--now=ISO] [--groups=b3,us,fx,crypto,rate]",
+      "uso: cli.ts quotes|fundamentals|snapshots|all [--store=dry|d1] [--force] [--now=ISO] [--groups=b3,us,fx,crypto,rate]",
     );
     process.exitCode = 2;
     return;
@@ -55,14 +61,40 @@ async function main() {
     });
   }
 
-  const result = await runQuotesJob(
-    { store, providers: createProviders(), targets: buildTargets() },
-    { now, force, ...(groups?.length ? { groups } : {}) },
-  );
+  let quotesResult: QuotesJobResult | undefined;
+  let fundResult: FundamentalsJobResult | undefined;
 
-  console.log(
-    redact(JSON.stringify({ store: storeKind, now: now.toISOString(), ...result }, null, 2)),
+  if (cmd === "quotes" || cmd === "all") {
+    quotesResult = await runQuotesJob(
+      { store, providers: createProviders(), targets: buildTargets() },
+      { now, force, ...(groups?.length ? { groups } : {}) },
+    );
+    console.log(
+      redact(
+        JSON.stringify(
+          { job: "quotes", store: storeKind, now: now.toISOString(), ...quotesResult },
+          null,
+          2,
+        ),
+      ),
+    );
+  }
+  if (cmd === "fundamentals" || cmd === "all") {
+    fundResult = await runFundamentalsJob({ store }, { now });
+    console.log(
+      redact(JSON.stringify({ job: "fundamentals", store: storeKind, ...fundResult }, null, 2)),
+    );
+  }
+
+  // "skipped" = nada mudou; "failed" = mantém os snapshots antigos (a API os marca como stale no prazo)
+  const changed = [quotesResult?.status, fundResult?.status].some(
+    (s) => s === "ok" || s === "partial",
   );
+  if (cmd === "snapshots" || changed) {
+    const snap = await runSnapshotsJob(store, now);
+    console.log(JSON.stringify({ job: "snapshots", ...snap }, null, 2));
+  }
+
   if (memory) {
     console.table(
       [...memory.quotes.values()].map((q) => ({
@@ -77,8 +109,26 @@ async function main() {
       "spike-output/quotes-dryrun.json",
       redact(JSON.stringify([...memory.quotes.values()], null, 2)),
     );
+    writeFileSync(
+      "spike-output/fundamentals-dryrun.json",
+      JSON.stringify([...memory.fundamentals.values()], null, 2),
+    );
+    const snaps = [...memory.snapshots.values()];
+    writeFileSync("spike-output/snapshots-dryrun.json", JSON.stringify(snaps, null, 2));
+    // SQL para carregar os snapshots no D1 LOCAL e testar a API sem tocar na nuvem
+    const sql = snaps
+      .map(
+        (s) =>
+          `INSERT OR REPLACE INTO snapshots (key, json, fresh_until, updated_at) VALUES (${sqlStr(s.key)}, ${sqlStr(s.json)}, ${s.freshUntil}, ${s.updatedAt});`,
+      )
+      .join("\n");
+    writeFileSync("spike-output/snapshots.sql", sql + "\n");
   }
-  if (result.status === "failed") process.exitCode = 1;
+
+  const ran = [quotesResult?.status, fundResult?.status].filter(
+    (s): s is NonNullable<typeof s> => s !== undefined && s !== "skipped",
+  );
+  if (ran.length && ran.every((s) => s === "failed")) process.exitCode = 1;
 }
 
 main().catch((e) => {
