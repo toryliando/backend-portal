@@ -26,7 +26,9 @@ export async function screenerHandler(c: Ctx): Promise<Response> {
     rows = rows.filter((r) => r.sector.toLowerCase() === s); // filtro sem resultado = lista vazia (200)
   }
 
-  const notModified = conditional(c, rec, [cls, sector.toLowerCase()].filter(Boolean).join(":"));
+  // o ETag precisa ser ASCII: o setor (com acento) entra codificado
+  const variant = [cls, encodeURIComponent(sector.toLowerCase())].filter(Boolean).join(":");
+  const notModified = conditional(c, rec, variant);
   if (notModified) return notModified;
   return c.json(rows);
 }

@@ -65,6 +65,9 @@ describe("GET /api/quotes/screener", () => {
     const b = await get("/api/quotes/screener?cls=acoes");
     expect(a.headers.get("etag")).toBe(`"${snap.updated_at}"`);
     expect(b.headers.get("etag")).toBe(`"${snap.updated_at}:acoes"`);
+    const c = await get(`/api/quotes/screener?cls=acoes&sector=${encodeURIComponent("mineração")}`);
+    expect(c.headers.get("etag")).toBe(`"${snap.updated_at}:acoes:minera%C3%A7%C3%A3o"`);
+    expect(c.headers.get("etag") ?? "").toMatch(/^[\x20-\x7e]+$/);
     const again = await get("/api/quotes/screener?cls=acoes", env, {
       headers: { "If-None-Match": b.headers.get("etag") ?? "" },
     });
