@@ -4,17 +4,27 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const WEEKDAY: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
+const FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+function formatterFor(timeZone: string): Intl.DateTimeFormat {
+  let f = FORMATTERS.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    FORMATTERS.set(timeZone, f);
+  }
+  return f;
+}
+
 export function zoned(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(date);
+  const parts = formatterFor(timeZone).formatToParts(date);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   const year = Number(get("year"));
   const month = Number(get("month"));
@@ -149,11 +159,11 @@ export function isGroupOpen(group: GroupId, now: Date): boolean {
   }
 }
 
-// Próximo instante (em passos de 15 min) em que o grupo está aberto; null se não houver em 8 dias.
+// Próximo instante (passos de 5 min alinhados ao relógio) em que o grupo está aberto; null se não houver em 8 dias.
 export function nextOpen(group: GroupId, from: Date): Date | null {
-  const STEP = 15 * 60000;
+  const STEP = 5 * 60000;
   const end = from.getTime() + 8 * 86400000;
-  for (let t = from.getTime(); t <= end; t += STEP) {
+  for (let t = Math.ceil(from.getTime() / STEP) * STEP; t <= end; t += STEP) {
     const d = new Date(t);
     if (isGroupOpen(group, d)) return d;
   }

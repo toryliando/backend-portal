@@ -37,6 +37,7 @@ describe("mapAcao", () => {
     expect(m.extra.lpa).toBeUndefined();
     expect(m.extra.divLiqEbitda).toBeUndefined();
     expect(m.extra.vpa).toBeCloseTo(26.666667, 5);
+    expect(mapAcao({ ...acao, mrgliq: "0,00%" }, "Financeiro e Bancos")!.margin).toBeNull();
   });
   it("sem cotação ou sem DY a linha é inválida", () => {
     expect(mapAcao({ ...acao, cotacao: "-" }, "x")).toBeNull();

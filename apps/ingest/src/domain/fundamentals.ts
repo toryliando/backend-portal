@@ -23,6 +23,8 @@ export interface FundamentalsValues {
 type Row = Record<string, string>;
 const n = (row: Row, key: string) => parseNumberBR(row[key]);
 const pos = (x: number | null) => (x != null && x > 0 ? x : null);
+// O Fundamentus mostra 0,00% quando não calcula a margem (bancos, seguradoras): sem dado, não zero
+const zeroAsNull = (x: number | null) => (x === 0 ? null : x);
 
 // Dív. Líq./EBITDA não faz sentido para bancos e seguradoras.
 const FINANCIAL_SECTORS = new Set(["Financeiro e Bancos", "Seguros"]);
@@ -60,7 +62,7 @@ export function mapAcao(row: Row, sector: string): FundamentalsValues | null {
     dy,
     pl,
     pvp,
-    margin: n(row, "mrgliq"),
+    margin: zeroAsNull(n(row, "mrgliq")),
     roe: n(row, "roe"),
     marketCap,
     volume: liq != null ? liq / 1e6 : null,
