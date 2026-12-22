@@ -57,4 +57,14 @@ export interface Store {
   addApiUsage(increments: ApiUsageIncrement[], now: number): Promise<void>;
   putSnapshots(rows: SnapshotRow[]): Promise<void>;
   recordJobRun(run: JobRun): Promise<void>;
+  getPriceStats(): Promise<PriceStatsRow[]>;
+  upsertPriceStats(rows: PriceStatsRow[]): Promise<void>;
+}
+
+export interface PriceStatsRow {
+  symbol: string;
+  low52: number | null;
+  high52: number | null;
+  volume: number | null; // milhões
+  updatedAt: number;
 }

@@ -11,7 +11,11 @@
     "fundamentals": "tsx src/cli.ts fundamentals",
     "all:dry": "tsx src/cli.ts all --store=dry --force",
     "snapshots": "tsx src/cli.ts snapshots",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "history": "tsx src/cli.ts history",
+    "history:dry": "tsx src/cli.ts history --store=dry",
+    "full:dry": "tsx src/cli.ts full --store=dry --force",
+    "spike:stocks": "tsx src/spikes/stocks.ts"
   },
   "dependencies": {
     "@portal/contracts": "*"

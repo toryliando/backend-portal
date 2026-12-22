@@ -107,6 +107,15 @@ export const snapshots = sqliteTable("snapshots", {
   updatedAt: integer("updated_at").notNull(),
 });
 
+// Derivados do histórico diário (Fase 5): 52 semanas e volume médio financeiro
+export const priceStats = sqliteTable("price_stats", {
+  symbol: text("symbol").primaryKey(),
+  low52: real("low52"),
+  high52: real("high52"),
+  volume: real("volume"), // milhões: média do financeiro diário nos últimos 30 pregões
+  updatedAt: integer("updated_at").notNull(),
+});
+
 export const apiUsage = sqliteTable(
   "api_usage",
   {

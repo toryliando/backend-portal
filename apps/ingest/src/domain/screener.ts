@@ -8,7 +8,8 @@ import {
   type UniverseAsset,
 } from "@portal/contracts";
 import type { GroupId } from "../providers/types";
-import type { FundamentalsRow, QuoteRow, SnapshotRow } from "../store/types";
+import type { FundamentalsRow, PriceStatsRow, QuoteRow, SnapshotRow } from "../store/types";
+//import type { FundamentalsRow, QuoteRow, SnapshotRow } from "../store/types";
 import { freshUntil } from "./freshness";
 import type { Extra } from "./fundamentals";
 
@@ -102,8 +103,11 @@ export function buildAssetDetail(
   asset: UniverseAsset,
   q: QuoteRow,
   f?: FundamentalsRow,
+  stats?: PriceStatsRow,
 ): AssetDetailResponse | null {
   const spark = sparkOf(q.spark);
+  // Fundamentus (liquidez de 2 meses) tem prioridade no volume; as 52 semanas vêm do histórico
+  const volume = f?.volume ?? stats?.volume ?? null;
   const parsed = assetDetailSchema.safeParse({
     symbol: asset.symbol,
     name: asset.name,
@@ -112,11 +116,10 @@ export function buildAssetDetail(
     price: q.price,
     change: q.change,
     currency: asset.currency,
-    low52: f ? f.low52 : null,
-    high52: f ? f.high52 : null,
-    volume: f && f.volume != null ? `${nf(f.volume, 1)} mi` : null,
+    low52: stats?.low52 ?? f?.low52 ?? null,
+    high52: stats?.high52 ?? f?.high52 ?? null,
+    volume: volume != null ? `${nf(volume, 1)} mi` : null,
     marketCap: f && f.marketCap != null ? `${nf(f.marketCap, 1)} bi` : null,
-    // provisória (20 pontos): a Fase 5 troca pelo histórico real
     series: spark && spark.length >= 2 ? spark : [q.price, q.price],
     indicators: indicatorsFor(asset, f),
   });
@@ -127,6 +130,7 @@ export function buildExtraSnapshots(
   quotes: QuoteRow[],
   fundamentals: FundamentalsRow[],
   now: Date,
+  stats: PriceStatsRow[] = [],
 ): SnapshotRow[] {
   const updatedAt = now.getTime();
   const out: SnapshotRow[] = [];
@@ -143,10 +147,11 @@ export function buildExtraSnapshots(
 
   const q = new Map(quotes.map((r) => [r.symbol, r]));
   const f = new Map(fundamentals.map((r) => [r.symbol, r]));
+  const s = new Map(stats.map((r) => [r.symbol, r]));
   for (const a of UNIVERSE) {
     const quote = q.get(a.symbol);
     if (!quote) continue;
-    const detail = buildAssetDetail(a, quote, f.get(a.symbol));
+    const detail = buildAssetDetail(a, quote, f.get(a.symbol), s.get(a.symbol));
     if (!detail) continue;
     const group: GroupId = a.cls === "stocks" ? "us" : "b3";
     out.push({

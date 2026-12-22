@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { buildTargets } from "./domain/targets";
 import { runFundamentalsJob, type FundamentalsJobResult } from "./jobs/fundamentals";
+import { runHistoryJob, type HistoryJobResult } from "./jobs/history";
 import { runQuotesJob, type QuotesJobResult } from "./jobs/quotes";
 import { runSnapshotsJob } from "./jobs/snapshots";
 import { redact } from "./lib/redact";
@@ -11,7 +12,7 @@ import { MemoryStore } from "./store/memory";
 import type { Store } from "./store/types";
 
 const GROUPS: GroupId[] = ["b3", "us", "fx", "crypto", "rate"];
-const CMDS = ["quotes", "fundamentals", "snapshots", "all"] as const;
+const CMDS = ["quotes", "fundamentals", "history", "snapshots", "all", "full"] as const;
 type Cmd = (typeof CMDS)[number];
 
 function arg(args: string[], name: string): string | undefined {
@@ -27,7 +28,7 @@ async function main() {
   const cmd = args[0] as Cmd | undefined;
   if (!cmd || !CMDS.includes(cmd)) {
     console.error(
-      "uso: cli.ts quotes|fundamentals|snapshots|all [--store=dry|d1] [--force] [--now=ISO] [--groups=b3,us,fx,crypto,rate]",
+      "uso: cli.ts quotes|fundamentals|history|snapshots|all|full [--store=dry|d1] [--force] [--now=ISO] [--groups=b3,us,fx,crypto,rate] [--symbols=PETR4,NVDA]",
     );
     process.exitCode = 2;
     return;
@@ -41,6 +42,10 @@ async function main() {
   const groups = arg(args, "groups")
     ?.split(",")
     .filter((g): g is GroupId => (GROUPS as string[]).includes(g));
+  const symbols = arg(args, "symbols")
+    ?.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   let store: Store;
   let memory: MemoryStore | undefined;
@@ -61,10 +66,15 @@ async function main() {
     });
   }
 
+  const wantQuotes = cmd === "quotes" || cmd === "all" || cmd === "full";
+  const wantFund = cmd === "fundamentals" || cmd === "all" || cmd === "full";
+  const wantHist = cmd === "history" || cmd === "full";
+
   let quotesResult: QuotesJobResult | undefined;
   let fundResult: FundamentalsJobResult | undefined;
+  let histResult: HistoryJobResult | undefined;
 
-  if (cmd === "quotes" || cmd === "all") {
+  if (wantQuotes) {
     quotesResult = await runQuotesJob(
       { store, providers: createProviders(), targets: buildTargets() },
       { now, force, ...(groups?.length ? { groups } : {}) },
@@ -79,20 +89,36 @@ async function main() {
       ),
     );
   }
-  if (cmd === "fundamentals" || cmd === "all") {
+  if (wantFund) {
     fundResult = await runFundamentalsJob({ store }, { now });
     console.log(
       redact(JSON.stringify({ job: "fundamentals", store: storeKind, ...fundResult }, null, 2)),
     );
   }
+  if (wantHist) {
+    histResult = await runHistoryJob({ store }, { now, ...(symbols?.length ? { symbols } : {}) });
+    console.log(
+      redact(JSON.stringify({ job: "history", store: storeKind, ...histResult }, null, 2)),
+    );
+  }
 
   // "skipped" = nada mudou; "failed" = mantém os snapshots antigos (a API os marca como stale no prazo)
-  const changed = [quotesResult?.status, fundResult?.status].some(
+  const changed = [quotesResult?.status, fundResult?.status, histResult?.status].some(
     (s) => s === "ok" || s === "partial",
   );
   if (cmd === "snapshots" || changed) {
     const snap = await runSnapshotsJob(store, now);
-    console.log(JSON.stringify({ job: "snapshots", ...snap }, null, 2));
+    console.log(
+      JSON.stringify(
+        {
+          job: "snapshots",
+          ...snap,
+          keys: snap.keys.length > 80 ? `${snap.keys.length} chaves` : snap.keys,
+        },
+        null,
+        2,
+      ),
+    );
   }
 
   if (memory) {
@@ -113,8 +139,19 @@ async function main() {
       "spike-output/fundamentals-dryrun.json",
       JSON.stringify([...memory.fundamentals.values()], null, 2),
     );
+    writeFileSync(
+      "spike-output/price-stats-dryrun.json",
+      JSON.stringify([...memory.priceStats.values()], null, 2),
+    );
     const snaps = [...memory.snapshots.values()];
-    writeFileSync("spike-output/snapshots-dryrun.json", JSON.stringify(snaps, null, 2));
+    writeFileSync(
+      "spike-output/snapshots-dryrun.json",
+      JSON.stringify(
+        snaps.map((s) => ({ key: s.key, bytes: s.json.length, freshUntil: s.freshUntil })),
+        null,
+        2,
+      ),
+    );
     // SQL para carregar os snapshots no D1 LOCAL e testar a API sem tocar na nuvem
     const sql = snaps
       .map(
@@ -125,7 +162,7 @@ async function main() {
     writeFileSync("spike-output/snapshots.sql", sql + "\n");
   }
 
-  const ran = [quotesResult?.status, fundResult?.status].filter(
+  const ran = [quotesResult?.status, fundResult?.status, histResult?.status].filter(
     (s): s is NonNullable<typeof s> => s !== undefined && s !== "skipped",
   );
   if (ran.length && ran.every((s) => s === "failed")) process.exitCode = 1;

@@ -6,6 +6,7 @@ import type {
   QuoteRow,
   SnapshotRow,
   Store,
+  PriceStatsRow,
 } from "./types";
 
 export interface D1Config {
@@ -198,5 +199,33 @@ export class D1HttpStore implements Store {
       "INSERT INTO job_runs (job, started_at, finished_at, status, details) VALUES (?,?,?,?,?)",
       [run.job, run.startedAt, run.finishedAt, run.status, run.details],
     );
+  }
+
+  async getPriceStats(): Promise<PriceStatsRow[]> {
+    const rows = await this.query<Record<string, unknown>>(
+      `SELECT symbol, low52, high52, volume, updated_at FROM price_stats`,
+    );
+    const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    return rows.map((r) => ({
+      symbol: String(r.symbol),
+      low52: num(r.low52),
+      high52: num(r.high52),
+      volume: num(r.volume),
+      updatedAt: Number(r.updated_at),
+    }));
+  }
+
+  async upsertPriceStats(rows: PriceStatsRow[]) {
+    const COLS = 5;
+    const per = Math.floor(MAX_PARAMS / COLS);
+    const ph = `(${Array(COLS).fill("?").join(",")})`;
+    for (let i = 0; i < rows.length; i += per) {
+      const chunk = rows.slice(i, i + per);
+      await this.query(
+        `INSERT INTO price_stats (symbol, low52, high52, volume, updated_at) VALUES ${chunk.map(() => ph).join(",")}
+         ON CONFLICT(symbol) DO UPDATE SET low52 = excluded.low52, high52 = excluded.high52, volume = excluded.volume, updated_at = excluded.updated_at`,
+        chunk.flatMap((r) => [r.symbol, r.low52, r.high52, r.volume, r.updatedAt]),
+      );
+    }
   }
 }
