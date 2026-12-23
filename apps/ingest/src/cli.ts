@@ -1,9 +1,10 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { buildTargets } from "./domain/targets";
 import { runFundamentalsJob, type FundamentalsJobResult } from "./jobs/fundamentals";
 import { runHistoryJob, type HistoryJobResult } from "./jobs/history";
 import { runQuotesJob, type QuotesJobResult } from "./jobs/quotes";
 import { runSnapshotsJob } from "./jobs/snapshots";
+import { runStockFundamentalsJob, type UsFundamentalsJobResult } from "./jobs/us-fundamentals";
 import { redact } from "./lib/redact";
 import { createProviders } from "./providers";
 import type { GroupId } from "./providers/types";
@@ -12,8 +13,17 @@ import { MemoryStore } from "./store/memory";
 import type { Store } from "./store/types";
 
 const GROUPS: GroupId[] = ["b3", "us", "fx", "crypto", "rate"];
-const CMDS = ["quotes", "fundamentals", "history", "snapshots", "all", "full"] as const;
+const CMDS = [
+  "quotes",
+  "fundamentals",
+  "usfundamentals",
+  "history",
+  "snapshots",
+  "all",
+  "full",
+] as const;
 type Cmd = (typeof CMDS)[number];
+const STATE_FILE = "spike-output/dry-state.json";
 
 function arg(args: string[], name: string): string | undefined {
   const hit = args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
@@ -28,7 +38,7 @@ async function main() {
   const cmd = args[0] as Cmd | undefined;
   if (!cmd || !CMDS.includes(cmd)) {
     console.error(
-      "uso: cli.ts quotes|fundamentals|history|snapshots|all|full [--store=dry|d1] [--force] [--now=ISO] [--groups=b3,us,fx,crypto,rate] [--symbols=PETR4,NVDA]",
+      "uso: cli.ts quotes|fundamentals|usfundamentals|history|snapshots|all|full [--store=dry|d1] [--force] [--now=ISO] [--groups=b3,us,fx,crypto,rate] [--symbols=PETR4,NVDA]",
     );
     process.exitCode = 2;
     return;
@@ -52,6 +62,14 @@ async function main() {
   if (storeKind === "dry") {
     memory = new MemoryStore();
     store = memory;
+    // Mantém o que as rodadas anteriores coletaram (use --fresh para começar do zero)
+    if (arg(args, "fresh") !== "true" && existsSync(STATE_FILE)) {
+      try {
+        memory.load(JSON.parse(readFileSync(STATE_FILE, "utf8")));
+      } catch {
+        /* estado corrompido: começa do zero */
+      }
+    }
   } else {
     const { CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_D1_DATABASE_ID, CLOUDFLARE_API_TOKEN } = process.env;
     if (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_D1_DATABASE_ID || !CLOUDFLARE_API_TOKEN) {
@@ -68,10 +86,12 @@ async function main() {
 
   const wantQuotes = cmd === "quotes" || cmd === "all" || cmd === "full";
   const wantFund = cmd === "fundamentals" || cmd === "all" || cmd === "full";
+  const wantUs = cmd === "usfundamentals" || cmd === "full";
   const wantHist = cmd === "history" || cmd === "full";
 
   let quotesResult: QuotesJobResult | undefined;
   let fundResult: FundamentalsJobResult | undefined;
+  let usResult: UsFundamentalsJobResult | undefined;
   let histResult: HistoryJobResult | undefined;
 
   if (wantQuotes) {
@@ -95,6 +115,12 @@ async function main() {
       redact(JSON.stringify({ job: "fundamentals", store: storeKind, ...fundResult }, null, 2)),
     );
   }
+  if (wantUs) {
+    usResult = await runStockFundamentalsJob({ store }, { now });
+    console.log(
+      redact(JSON.stringify({ job: "us-fundamentals", store: storeKind, ...usResult }, null, 2)),
+    );
+  }
   if (wantHist) {
     histResult = await runHistoryJob({ store }, { now, ...(symbols?.length ? { symbols } : {}) });
     console.log(
@@ -103,9 +129,12 @@ async function main() {
   }
 
   // "skipped" = nada mudou; "failed" = mantém os snapshots antigos (a API os marca como stale no prazo)
-  const changed = [quotesResult?.status, fundResult?.status, histResult?.status].some(
-    (s) => s === "ok" || s === "partial",
-  );
+  const changed = [
+    quotesResult?.status,
+    fundResult?.status,
+    usResult?.status,
+    histResult?.status,
+  ].some((s) => s === "ok" || s === "partial");
   if (cmd === "snapshots" || changed) {
     const snap = await runSnapshotsJob(store, now);
     console.log(
@@ -131,6 +160,7 @@ async function main() {
       })),
     );
     mkdirSync("spike-output", { recursive: true });
+    writeFileSync(STATE_FILE, JSON.stringify(memory.dump()));
     writeFileSync(
       "spike-output/quotes-dryrun.json",
       redact(JSON.stringify([...memory.quotes.values()], null, 2)),
@@ -162,9 +192,12 @@ async function main() {
     writeFileSync("spike-output/snapshots.sql", sql + "\n");
   }
 
-  const ran = [quotesResult?.status, fundResult?.status, histResult?.status].filter(
-    (s): s is NonNullable<typeof s> => s !== undefined && s !== "skipped",
-  );
+  const ran = [
+    quotesResult?.status,
+    fundResult?.status,
+    usResult?.status,
+    histResult?.status,
+  ].filter((s): s is NonNullable<typeof s> => s !== undefined && s !== "skipped");
   if (ran.length && ran.every((s) => s === "failed")) process.exitCode = 1;
 }
 

@@ -1,4 +1,4 @@
-import { UNIVERSE, historyKey, parseRangeParam, type HistoryRange } from "@portal/contracts";
+import { UNIVERSE, historyKey, parseRangeParam, type PriceRange } from "@portal/contracts";
 import { serveSnapshot, type Ctx } from "../lib/serve";
 
 const KNOWN = new Set(UNIVERSE.map((a) => a.symbol));
@@ -9,7 +9,7 @@ export async function historyHandler(c: Ctx): Promise<Response> {
   const symbol = raw.toUpperCase();
   if (!KNOWN.has(symbol)) return c.json({ error: "not_found" }, 404);
   const rangeRaw = c.req.query("range");
-  const range: HistoryRange | null = rangeRaw === undefined ? "1M" : parseRangeParam(rangeRaw);
+  const range: PriceRange | null = rangeRaw === undefined ? "1M" : parseRangeParam(rangeRaw);
   if (!range) return c.json({ error: "invalid_range" }, 400);
   return serveSnapshot(c, historyKey(symbol, range)); // conhecido sem snapshot ainda: 503
 }

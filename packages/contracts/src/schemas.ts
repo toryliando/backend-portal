@@ -27,6 +27,7 @@ export const screenerRowSchema = z.object({
   marketCap: z.number().finite().nullable(),
   volume: z.number().finite().nullable(),
   vacancy: z.number().finite().optional(),
+  underlying: z.string().optional(),
 }) satisfies z.ZodType<ScreenerRow>;
 
 export const calendarEventSchema = z.object({

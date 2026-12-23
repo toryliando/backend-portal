@@ -1,6 +1,6 @@
 export type GroupId = "b3" | "us" | "fx" | "crypto" | "rate";
 export type ProviderId =
-  "yahoo" | "brapi" | "hgbrasil" | "coingecko" | "bcb" | "finnhub" | "fundamentus";
+  "yahoo" | "brapi" | "hgbrasil" | "coingecko" | "bcb" | "finnhub" | "fundamentus" | "fmp";
 
 export interface Target {
   symbol: string;

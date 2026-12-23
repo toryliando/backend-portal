@@ -9,9 +9,9 @@ import {
 } from "@portal/contracts";
 import type { GroupId } from "../providers/types";
 import type { FundamentalsRow, PriceStatsRow, QuoteRow, SnapshotRow } from "../store/types";
-//import type { FundamentalsRow, QuoteRow, SnapshotRow } from "../store/types";
 import { freshUntil } from "./freshness";
 import type { Extra } from "./fundamentals";
+import { underlyingOf } from "./us-fundamentals";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const r2n = (n: number | null) => (n == null ? null : r2(n));
@@ -40,13 +40,16 @@ function extraOf(raw: string): Extra {
 export function buildScreenerRows(
   quotes: QuoteRow[],
   fundamentals: FundamentalsRow[],
+  stats: PriceStatsRow[] = [],
 ): ScreenerRow[] {
   const q = new Map(quotes.map((r) => [r.symbol, r]));
   const f = new Map(fundamentals.map((r) => [r.symbol, r]));
+  const s = new Map(stats.map((r) => [r.symbol, r]));
   const rows: ScreenerRow[] = [];
   for (const a of UNIVERSE) {
     const quote = q.get(a.symbol);
-    const fund = f.get(a.symbol);
+    const und = a.cls === "bdrs" ? underlyingOf(a) : undefined;
+    const fund = f.get(und ?? a.symbol); // BDR: fundamentos da ação original
     if (!quote || !fund) continue; // sem fundamentos, sem linha (nunca inventa zero)
     const parsed = screenerRowSchema.safeParse({
       symbol: a.symbol,
@@ -62,9 +65,10 @@ export function buildScreenerRows(
       pvp: r2n(fund.pvp),
       margin: r2n(fund.margin),
       roe: r2n(fund.roe),
-      marketCap: r2n(fund.marketCap),
-      volume: r2n(fund.volume),
+      marketCap: a.cls === "bdrs" ? null : r2n(fund.marketCap), // o valor de mercado da origem está em US$
+      volume: r2n(fund.volume ?? s.get(a.symbol)?.volume ?? null),
       ...(fund.vacancy != null ? { vacancy: r2(fund.vacancy) } : {}),
+      ...(und ? { underlying: und } : {}),
     });
     if (parsed.success) rows.push(parsed.data);
   }
@@ -78,7 +82,7 @@ function indicatorsFor(
   if (!f) return {};
   const x = extraOf(f.indicators);
   const ind: Record<string, string | number> = {};
-  if (asset.cls === "acoes") {
+  if (asset.cls === "acoes" || asset.cls === "stocks") {
     if (f.pl != null) ind["P/L"] = nf(f.pl);
     if (f.dy != null) ind["Dividend Yield"] = `${nf(f.dy)}%`;
     if (f.pvp != null) ind["P/VP"] = nf(f.pvp);
@@ -87,6 +91,15 @@ function indicatorsFor(
     if (x.divLiqEbitda != null) ind["Dív. Líq. / EBITDA"] = nf(x.divLiqEbitda);
     if (x.lpa != null) ind["LPA (Lucro por Ação)"] = nf(x.lpa);
     if (x.vpa != null) ind["VPA (Valor Patr./Ação)"] = nf(x.vpa);
+  } else if (asset.cls === "bdrs") {
+    // Indicadores da ação original: o sufixo deixa isso explícito em cada cartão. Sem LPA e VPA (moeda e paridade)
+    const tag = ` · ${underlyingOf(asset) ?? "origem"}`;
+    if (f.pl != null) ind[`P/L${tag}`] = nf(f.pl);
+    if (f.dy != null) ind[`Dividend Yield${tag}`] = `${nf(f.dy)}%`;
+    if (f.pvp != null) ind[`P/VP${tag}`] = nf(f.pvp);
+    if (f.roe != null) ind[`ROE${tag}`] = `${nf(f.roe)}%`;
+    if (f.margin != null) ind[`Margem líquida${tag}`] = `${nf(f.margin)}%`;
+    if (x.divLiqEbitda != null) ind[`Dív. Líq. / EBITDA${tag}`] = nf(x.divLiqEbitda);
   } else if (asset.cls === "fiis") {
     if (f.dy != null) ind["Dividend Yield"] = `${nf(f.dy)}%`;
     if (f.pvp != null) ind["P/VP"] = nf(f.pvp);
@@ -119,7 +132,7 @@ export function buildAssetDetail(
     low52: stats?.low52 ?? f?.low52 ?? null,
     high52: stats?.high52 ?? f?.high52 ?? null,
     volume: volume != null ? `${nf(volume, 1)} mi` : null,
-    marketCap: f && f.marketCap != null ? `${nf(f.marketCap, 1)} bi` : null,
+    marketCap: asset.cls !== "bdrs" && f && f.marketCap != null ? `${nf(f.marketCap, 1)} bi` : null,
     series: spark && spark.length >= 2 ? spark : [q.price, q.price],
     indicators: indicatorsFor(asset, f),
   });
@@ -135,7 +148,7 @@ export function buildExtraSnapshots(
   const updatedAt = now.getTime();
   const out: SnapshotRow[] = [];
 
-  const rows = buildScreenerRows(quotes, fundamentals);
+  const rows = buildScreenerRows(quotes, fundamentals, stats);
   if (rows.length) {
     out.push({
       key: snapshotKey.screener,
@@ -151,7 +164,8 @@ export function buildExtraSnapshots(
   for (const a of UNIVERSE) {
     const quote = q.get(a.symbol);
     if (!quote) continue;
-    const detail = buildAssetDetail(a, quote, f.get(a.symbol), s.get(a.symbol));
+    const fund = f.get((a.cls === "bdrs" ? underlyingOf(a) : undefined) ?? a.symbol);
+    const detail = buildAssetDetail(a, quote, fund, s.get(a.symbol));
     if (!detail) continue;
     const group: GroupId = a.cls === "stocks" ? "us" : "b3";
     out.push({

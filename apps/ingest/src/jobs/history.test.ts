@@ -39,9 +39,9 @@ describe("job history", () => {
 
   it("falha de um ativo vira partial e não derruba os outros", async () => {
     const store = new MemoryStore();
-    const fetchChart = async (s: string, range: string, i: string) => {
+    const fetchChart = async (s: string, range: string): Promise<Candle[]> => {
       if (s === "NVDA") throw new ProviderError("yahoo", "not_found", "x");
-      return ok(s, range, i as never);
+      return ok(s, range);
     };
     const r = await runHistoryJob(
       { store, fetchChart, sleep: noSleep },

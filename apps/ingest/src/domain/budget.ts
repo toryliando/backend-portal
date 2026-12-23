@@ -19,6 +19,7 @@ export const BUDGET_RULES: Record<ProviderId, BudgetRule> = {
   finnhub: { period: "day", limit: 5000 }, // autoimposto
   bcb: { period: "none", limit: 0 },
   fundamentus: { period: "day", limit: 20 }, // cortesia: o job faz 2 requisições por dia
+  fmp: { period: "day", limit: 250 }, // FMP grátis: 250 chamadas por dia
 };
 
 // Dia/mês calculados em America/Sao_Paulo (pode desalinhar até 3h do reset real

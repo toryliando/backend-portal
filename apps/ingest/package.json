@@ -15,7 +15,8 @@
     "history": "tsx src/cli.ts history",
     "history:dry": "tsx src/cli.ts history --store=dry",
     "full:dry": "tsx src/cli.ts full --store=dry --force",
-    "spike:stocks": "tsx src/spikes/stocks.ts"
+    "spike:stocks": "tsx src/spikes/stocks.ts",
+    "usfundamentals": "tsx src/cli.ts usfundamentals"
   },
   "dependencies": {
     "@portal/contracts": "*"

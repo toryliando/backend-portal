@@ -1,4 +1,4 @@
-import { historySchema, type HistoryRange, type HistoryResponse } from "@portal/contracts";
+import { historySchema, type PriceRange, type PriceHistory } from "@portal/contracts";
 import type { Candle } from "../providers/yahoo-history";
 
 const DAY = 86_400;
@@ -56,10 +56,10 @@ export function computeStats(daily: Candle[]): PriceStats {
 
 export function toResponse(
   symbol: string,
-  range: HistoryRange,
-  interval: HistoryResponse["interval"],
+  range: PriceRange,
+  interval: PriceHistory["interval"],
   candles: Candle[],
-): HistoryResponse | null {
+): PriceHistory | null {
   if (candles.length < 2) return null;
   const pts = sampleEven(candles, MAX_POINTS);
   const parsed = historySchema.safeParse({
@@ -75,8 +75,8 @@ export function toResponse(
 export function buildAssetHistory(
   symbol: string,
   charts: Charts,
-): { responses: HistoryResponse[]; stats: PriceStats | null } {
-  const responses: HistoryResponse[] = [];
+): { responses: PriceHistory[]; stats: PriceStats | null } {
+  const responses: PriceHistory[] = [];
   let stats: PriceStats | null = null;
   const d = charts.daily;
   if (d && d.length >= MIN_DAILY) {

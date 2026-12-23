@@ -42,6 +42,7 @@ export interface ScreenerRow {
   marketCap: number | null; // bilhões
   volume: number | null; // milhões (financeiro diário)
   vacancy?: number; // só FIIs de tijolo
+  underlying?: string; // só BDRs: ticker da ação original (ex.: "NVDA")
 }
 
 export type HistoryRange = "1D" | "5D" | "1M" | "6M" | "1A" | "5A" | "MÁX";

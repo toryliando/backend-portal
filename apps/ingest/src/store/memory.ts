@@ -8,6 +8,14 @@ import type {
   Store,
 } from "./types";
 
+export interface MemoryState {
+  quotes: QuoteRow[];
+  fundamentals: FundamentalsRow[];
+  priceStats: PriceStatsRow[];
+  usage: [string, number][];
+  snapshots: SnapshotRow[];
+}
+
 export class MemoryStore implements Store {
   quotes = new Map<string, QuoteRow>();
   fundamentals = new Map<string, FundamentalsRow>();
@@ -60,5 +68,23 @@ export class MemoryStore implements Store {
   }
   async recordJobRun(run: JobRun) {
     this.runs.push(run);
+  }
+
+  // Só para o modo dry local: guarda e recarrega o estado entre rodadas
+  dump(): MemoryState {
+    return {
+      quotes: [...this.quotes.values()],
+      fundamentals: [...this.fundamentals.values()],
+      priceStats: [...this.priceStats.values()],
+      usage: [...this.usage],
+      snapshots: [...this.snapshots.values()],
+    };
+  }
+  load(s: Partial<MemoryState>) {
+    for (const r of s.quotes ?? []) this.quotes.set(r.symbol, r);
+    for (const r of s.fundamentals ?? []) this.fundamentals.set(r.symbol, r);
+    for (const r of s.priceStats ?? []) this.priceStats.set(r.symbol, r);
+    for (const [k, v] of s.usage ?? []) this.usage.set(k, v);
+    for (const r of s.snapshots ?? []) this.snapshots.set(r.key, r);
   }
 }

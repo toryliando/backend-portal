@@ -8,8 +8,6 @@ interface InstrumentCfg {
   refreshMinutes?: number;
 }
 
-// IFIX/SMLL/IDIV só existem na brapi/HG (planos grátis: 33 e 30 req/dia): atualizam a cada 150 min.
-// Se o spike mostrar que a brapi grátis não entrega esses índices, o fallback é o HG (também limitado).
 const INSTRUMENT_CFG: Record<string, InstrumentCfg> = {
   "USD/BRL": {
     group: "fx",
@@ -26,14 +24,16 @@ const INSTRUMENT_CFG: Record<string, InstrumentCfg> = {
     ids: { yahoo: "^BVSP", brapi: "^BVSP", hgbrasil: "INDEXB3:IBOV" },
     chain: ["yahoo", "brapi", "hgbrasil"],
   },
+  // brapi grátis dá 404 para ^IFIX (spike de 18/12/2026): o IFIX vem da HG Brasil
   IFIX: {
     group: "b3",
-    ids: { brapi: "^IFIX", hgbrasil: "INDEXB3:IFIX" },
-    chain: ["brapi", "hgbrasil"],
+    ids: { hgbrasil: "INDEXB3:IFIX" },
+    chain: ["hgbrasil"],
     refreshMinutes: 150,
   },
-  SMLL: { group: "b3", ids: { brapi: "^SMLL" }, chain: ["brapi"], refreshMinutes: 150 },
-  IDIV: { group: "b3", ids: { brapi: "^IDIV" }, chain: ["brapi"], refreshMinutes: 150 },
+  // SMLL e IDIV: sem fonte gratuita (brapi 404 e HG sem o índice). Cadeia vazia = nenhuma chamada gasta
+  SMLL: { group: "b3", ids: {}, chain: [], refreshMinutes: 150 },
+  IDIV: { group: "b3", ids: {}, chain: [], refreshMinutes: 150 },
   BTC: {
     group: "crypto",
     ids: { coingecko: "bitcoin", yahoo: "BTC-USD" },
