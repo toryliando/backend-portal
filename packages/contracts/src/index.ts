@@ -110,5 +110,5 @@ export interface MostReadArticle {
 
 export * from "./universe";
 export * from "./schemas";
-
+export * from "./calendar";
 export * from "./history";
