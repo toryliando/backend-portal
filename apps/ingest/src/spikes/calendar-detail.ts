@@ -4,10 +4,13 @@ const UA = "Mozilla/5.0 (compatible; PortalInvestidorBot/0.1)";
 const FRED_KEY = process.env.FRED_API_KEY ?? "";
 const out: Record<string, unknown> = {};
 
-async function get(url: string): Promise<{ status: number | string; text: string }> {
+async function get(
+  url: string,
+  ua: string = UA,
+): Promise<{ status: number | string; text: string }> {
   try {
     const res = await fetch(url, {
-      headers: { "User-Agent": UA },
+      headers: { "User-Agent": ua },
       signal: AbortSignal.timeout(30000),
       redirect: "follow",
     });
@@ -131,7 +134,27 @@ out.copom = {
   endpoints: [...new Set(cp.text.match(/[\w./:-]*api\/servico[\w./?=&%-]*/g) ?? [])].slice(0, 10),
 };
 const nbs = await get("https://www.stats.gov.cn/english/PressRelease/ReleaseCalendar/");
-out.nbs = { status: nbs.status, texto: strip(nbs.text).slice(0, 900) };
+out.nbs = { status: nbs.status, texto: strip(nbs.text).slice(0, 3000) };
+
+// 6. BLS (.ics) e BEA: pedem User-Agent com contato
+const UA_ID = "PortalInvestidorBot/0.1 (+contato@portaldosinvestimentos.com.br)";
+const bls = await get("https://www.bls.gov/schedule/news_release/bls.ics", UA_ID);
+out.blsIcs = {
+  status: bls.status,
+  bytes: bls.text.length,
+  inicio: bls.text.slice(0, 1200),
+  eventosRelevantes: bls.text
+    .split("BEGIN:VEVENT")
+    .filter((b) => /consumer price|employment situation/i.test(b))
+    .slice(0, 6),
+};
+for (const [id, url] of [
+  ["beaNextYear", "https://www.bea.gov/news/schedule/next-year"],
+  ["beaFull", "https://www.bea.gov/news/schedule/full"],
+] as const) {
+  const r = await get(url, UA_ID);
+  out[id] = { status: r.status, texto: strip(r.text).slice(0, 2500) };
+}
 
 mkdirSync("spike-output", { recursive: true });
 writeFileSync(
