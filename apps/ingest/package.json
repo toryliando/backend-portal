@@ -17,7 +17,8 @@
     "full:dry": "tsx src/cli.ts full --store=dry --force",
     "spike:stocks": "tsx src/spikes/stocks.ts",
     "usfundamentals": "tsx src/cli.ts usfundamentals",
-    "spike:calendar": "tsx src/spikes/calendar.ts"
+    "spike:calendar": "tsx src/spikes/calendar.ts",
+    "spike:calendar-detail": "tsx src/spikes/calendar-detail.ts"
   },
   "dependencies": {
     "@portal/contracts": "*"
